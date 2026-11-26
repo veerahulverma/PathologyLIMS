@@ -1,0 +1,12 @@
+# Used only when the web root points at the project folder (shared hosting without a configurable
+# document root). Everything is routed into /public; app code, .env, storage, vendor are never served.
+Options -Indexes
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(app|bin|config|database|resources|routes|storage|tests|vendor)(/|$) - [F,L]
+    RewriteRule ^(\.env.*|composer\.(json|lock)|phpunit\.xml.*|.*\.md)$ - [F,L]
+    RewriteRule ^(?!public/)(.*)$ public/$1 [L]
+</IfModule>
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>

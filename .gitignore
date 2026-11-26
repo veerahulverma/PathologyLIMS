@@ -1,0 +1,6 @@
+/vendor/
+.env
+/storage/*/*
+!/storage/*/.gitignore
+/bin/composer.phar
+.phpunit.cache/
