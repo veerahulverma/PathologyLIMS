@@ -1,0 +1,77 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  phpunit:
+    name: PHPUnit (PHP 8.2, MySQL 8)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      mysql:
+        image: mysql:8
+        env:
+          MYSQL_ROOT_PASSWORD: throwaway
+        ports:
+          - 3306:3306
+        # 127.0.0.1 makes the check wait for the real server, not the one MySQL runs while setting up.
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -pthrowaway"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+
+    # Throw-away values for this job only. phpunit.xml sets the test database name
+    # and keeps messages and email in log mode, so nothing is sent.
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_USERNAME: root
+      DB_PASSWORD: throwaway
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2"
+          extensions: pdo, pdo_mysql, mbstring, openssl, curl, gd, fileinfo
+          coverage: none
+          tools: composer:v2
+
+      - name: Find the Composer cache
+        id: composer
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        with:
+          path: ${{ steps.composer.outputs.dir }}
+          key: composer-${{ hashFiles('composer.lock') }}
+          restore-keys: composer-
+
+      - name: Install packages
+        run: composer install --no-interaction --no-progress --prefer-dist
+
+      # Not in Git; bin/install.php makes these on a real installation.
+      - name: Create storage folders
+        run: mkdir -p storage/{logs,uploads,reports,backups,cache,sessions}
+
+      - name: Run the tests
+        run: vendor/bin/phpunit
+
+      - name: Show the logs
+        if: failure()
+        run: tail -n 100 storage/logs/*.log || true
